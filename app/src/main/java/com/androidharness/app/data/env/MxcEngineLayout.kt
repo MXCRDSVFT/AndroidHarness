@@ -6,7 +6,7 @@ import java.io.File
  * Presence is a packaging check, not a claim of runtime readiness.
  */
 class MxcEngineLayout(filesDir: File) {
-    val root = File(filesDir, "mxc-engines")
+    val root = File(filesDir.canonicalFile, "mxc-engines")
     val eve = File(root, "Eve")
     val oracle = File(root, "MXC-STARFIELD")
     val gtxLml = File(root, "GTX-LML")
