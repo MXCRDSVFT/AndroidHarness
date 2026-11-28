@@ -80,6 +80,7 @@ class AppContainer(val appContext: Context) {
     private val fetchClient = OkHttpClient()
     val linuxEnv =
         com.androidharness.app.data.env.LinuxEnvironmentManager(appContext) { keys.githubToken() }
+    val mxcRuntimeHost = com.androidharness.app.data.env.MxcRuntimeHost(appContext, linuxEnv)
     val shizuku = com.androidharness.app.data.env.ShizukuManager(appContext)
     val shellRouter = com.androidharness.app.data.env.ShellTierRouter(appContext, shizuku, linuxEnv)
     val codeGraph = com.androidharness.app.data.env.CodeGraphManager(linuxEnv, shellRouter)
