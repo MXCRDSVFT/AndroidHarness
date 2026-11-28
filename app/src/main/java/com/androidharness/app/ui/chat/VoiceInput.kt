@@ -3,6 +3,12 @@ package com.androidharness.app.ui.chat
 import android.content.Context
 import android.content.Intent
 import android.media.MediaRecorder
+import android.media.AudioRecord
+import android.media.AudioFormat
+import android.Manifest
+import android.content.pm.PackageManager
+import com.androidharness.app.data.audio.MxcPcm16Envelope
+import kotlinx.coroutines.CancellationException
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -81,6 +87,7 @@ class VoiceInputController(
     private var currentAudioFile: File? = null
     private var amplitudeJob: Job? = null
     private var recordStartTime = 0L
+    private var mxcCaptureJob: Job? = null
 
     val isNativeAvailable: Boolean
         get() = SpeechRecognizer.isRecognitionAvailable(context)
@@ -90,7 +97,7 @@ class VoiceInputController(
     // -----------------------------------------------------------------------
 
     fun startNativeListening(onResult: (text: String, isFinal: Boolean) -> Unit) {
-        if (!isNativeAvailable) return
+        if (!isNativeAvailable || mxcCaptureJob?.isActive == true) return
         stopNativeListening()
         errorMessage = null
 
@@ -173,7 +180,7 @@ class VoiceInputController(
     // -----------------------------------------------------------------------
 
     fun startGroqRecording(locked: Boolean = false): Boolean {
-        if (groqRecordState != GroqRecordState.IDLE) return false
+        if (groqRecordState != GroqRecordState.IDLE || mxcCaptureJob?.isActive == true) return false
         errorMessage = null
         cancelArmed = false
         levels = emptyList()
@@ -312,7 +319,78 @@ class VoiceInputController(
         }
     }
 
+    /**
+     * Foreground, user-initiated capture for a trusted local engine binding.
+     * The callback receives an envelope, not a transcript or identity assertion.
+     * No automatic network dispatch, storage, or cloud transcription occurs here.
+     */
+    fun captureMxcPcm16(seconds: Int = 5, onEnvelope: (String) -> Unit): Boolean {
+        require(seconds in 1..15)
+        if (isListening || isTranscribing || mxcCaptureJob?.isActive == true) return false
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            errorMessage = "Microphone permission required"
+            return false
+        }
+        errorMessage = null
+        mxcCaptureJob = scope.launch {
+            try {
+                val envelope = withContext(Dispatchers.IO) {
+                    val rate = 16000
+                    val minimum = AudioRecord.getMinBufferSize(
+                        rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
+                    )
+                    check(minimum > 0) { "PCM16 capture unavailable" }
+                    val recorder = AudioRecord(
+                        MediaRecorder.AudioSource.MIC, rate, AudioFormat.CHANNEL_IN_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT, maxOf(minimum, 4096)
+                    )
+                    try {
+                        check(recorder.state == AudioRecord.STATE_INITIALIZED)
+                        val target = rate * seconds
+                        val samples = ShortArray(1024)
+                        val pcm = ByteArray(target * 2)
+                        var count = 0
+                        recorder.startRecording()
+                        check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+                        val deadline = SystemClock.elapsedRealtime() + seconds * 1000L + 3000L
+                        while (isActive && count < target && SystemClock.elapsedRealtime() < deadline) {
+                            val read = recorder.read(samples, 0, minOf(samples.size, target - count),
+                                AudioRecord.READ_NON_BLOCKING)
+                            check(read >= 0) { "PCM16 read failed" }
+                            if (read == 0) {
+                                delay(10)
+                                continue
+                            }
+                            for (i in 0 until read) {
+                                val value = samples[i].toInt()
+                                pcm[2 * count] = value.toByte()
+                                pcm[2 * count + 1] = (value shr 8).toByte()
+                                count++
+                            }
+                        }
+                        check(count == target) { "Incomplete PCM16 capture" }
+                        MxcPcm16Envelope.encode(pcm, rate)
+                    } finally {
+                        runCatching { recorder.stop() }
+                        recorder.release()
+                    }
+                }
+                onEnvelope(envelope)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                errorMessage = "Local PCM16 capture failed: " + error.javaClass.simpleName
+            }
+        }
+        return true
+    }
+
+    fun cancelMxcCapture() {
+        mxcCaptureJob?.cancel()
+    }
+
     fun releaseAll() {
+        cancelMxcCapture()
         stopNativeListening()
         cancelGroqRecording()
     }
