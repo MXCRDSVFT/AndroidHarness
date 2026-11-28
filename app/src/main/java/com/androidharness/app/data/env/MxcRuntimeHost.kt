@@ -36,7 +36,7 @@ class MxcRuntimeHost(context: Context, private val linuxEnv: LinuxEnvironmentMan
                 val process = linuxEnv.shellProcessBuilder(
                     "python3 -I -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)'"
                 ).directory(prefix).redirectErrorStream(true)
-                    .redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+                    .redirectOutput(File("/dev/null")).start()
                 try {
                     process.waitFor(8, TimeUnit.SECONDS) && process.exitValue() == 0
                 } finally {
