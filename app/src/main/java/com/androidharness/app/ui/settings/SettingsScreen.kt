@@ -427,6 +427,47 @@ private fun TerminalSection(
 
     LinuxEnvironmentCard(container = container, envState = envState)
 
+    SettingsHeader("MXC embedded engines")
+    val mxcScope = rememberCoroutineScope()
+    var mxcCheck by remember { mutableStateOf<com.androidharness.app.data.env.MxcRuntimeHost.Preflight?>(null) }
+    var checkingMxc by remember { mutableStateOf(false) }
+    var mxcFailure by remember { mutableStateOf(false) }
+    SettingsPanel(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Eve Ultra and Oracle K2.5 Swarmtech — AndroidHarness private host",
+                style = MaterialTheme.typography.bodyMedium)
+            Text(container.mxcRuntimeHost.layout.root.path, style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(enabled = !checkingMxc, onClick = {
+                checkingMxc = true
+                mxcFailure = false
+                mxcScope.launch {
+                    try {
+                        mxcCheck = container.mxcRuntimeHost.preflight()
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        mxcFailure = true
+                        mxcCheck = null
+                    } finally {
+                        checkingMxc = false
+                    }
+                }
+            }) { Text(if (checkingMxc) "Checking…" else "Check embedded engine host") }
+            if (mxcFailure) Text("Host check failed; runtime unverified.")
+            mxcCheck?.let { check ->
+                Text(if (check.pythonAvailable) "Private Python: available" else "Private Python: unavailable")
+                check.sources.forEach { source ->
+                    Text(source.engine + if (source.sourcePresent) ": source present" else ": source incomplete")
+                    if (!source.sourcePresent) {
+                        Text("Missing: " + source.missing.joinToString(", "),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Text("Live engine execution: not verified", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+
     // What the shell can reach right now.
     val appShellOk = envState is com.androidharness.app.data.env.EnvState.Ready
     val storageText = if (allFiles) "All files ✓" else "Needs grant"
