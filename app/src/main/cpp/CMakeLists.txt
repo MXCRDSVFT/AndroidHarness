@@ -85,7 +85,8 @@ endif()
 # audited Vulkan backend source. Pin an immutable commit; never track main.
 file(READ "${CMAKE_CURRENT_LIST_DIR}/AH_GPU_RUNTIME_REVISION" AH_GPU_RUNTIME_REVISION)
 string(STRIP "${AH_GPU_RUNTIME_REVISION}" AH_GPU_RUNTIME_REVISION)
-if(NOT AH_GPU_RUNTIME_REVISION MATCHES "^[0-9a-f]{40}$")
+string(LENGTH "${AH_GPU_RUNTIME_REVISION}" AH_GPU_RUNTIME_REVISION_LENGTH)
+if(NOT AH_GPU_RUNTIME_REVISION MATCHES "^[0-9a-f]+$" OR NOT AH_GPU_RUNTIME_REVISION_LENGTH EQUAL 40)
     message(FATAL_ERROR "AH_GPU_RUNTIME_REVISION must contain one immutable 40-character commit SHA")
 endif()
 FetchContent_Declare(ah_gpu_runtime
