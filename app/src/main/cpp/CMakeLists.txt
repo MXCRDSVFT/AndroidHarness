@@ -81,23 +81,41 @@ if(ANDROID AND (ANDROID_ABI STREQUAL "arm64-v8a" OR ANDROID_ABI STREQUAL "x86_64
     include_directories("${spirv_headers_SOURCE_DIR}/include")
     set(GGML_VULKAN ON CACHE BOOL "" FORCE)
 endif()
+# Keep AndroidHarness and the standalone AH-GPU-Runtime package on the same
+# audited Vulkan backend source. Pin an immutable commit; never track main.
+set(AH_GPU_RUNTIME_REVISION e6562740e1f976d9df99b6ff15fd7ead27ad1d60)
+FetchContent_Declare(ah_gpu_runtime
+    GIT_REPOSITORY https://github.com/MXCRDSVFT/AH-GPU-Runtime.git
+    GIT_TAG ${AH_GPU_RUNTIME_REVISION}
+    GIT_SHALLOW FALSE
+)
+FetchContent_GetProperties(ah_gpu_runtime)
+if(NOT ah_gpu_runtime_POPULATED)
+    FetchContent_Populate(ah_gpu_runtime)
+endif()
+
 set(LLAMA_REVISION 19cce6919992fdffd92e0ac152caaf1e2b8f254e)
 FetchContent_Declare(llama
     BINARY_DIR "${CMAKE_BINARY_DIR}/llama-${LLAMA_REVISION}"
     URL https://codeload.github.com/ggml-org/llama.cpp/tar.gz/19cce6919992fdffd92e0ac152caaf1e2b8f254e
     URL_HASH SHA256=e16c6d1076af7a2bdb351e22176dd4b302f244ac4c3822604e2ec64a8a783d44
 )
+FetchContent_GetProperties(llama)
+if(NOT llama_POPULATED)
+    FetchContent_Populate(llama)
+endif()
+set(AH_GPU_VULKAN_SOURCE "${ah_gpu_runtime_SOURCE_DIR}/src/ggml-vulkan")
+if(NOT EXISTS "${AH_GPU_VULKAN_SOURCE}/CMakeLists.txt" OR
+   NOT EXISTS "${AH_GPU_VULKAN_SOURCE}/ggml-vulkan.cpp")
+    message(FATAL_ERROR "Pinned MXCRDSVFT/AH-GPU-Runtime Vulkan source is incomplete")
+endif()
+# This repository contributes only ggml-vulkan. llama.cpp's pinned CPU backend,
+# model loading and all existing inference/authorization paths remain owned here.
+file(REMOVE_RECURSE "${llama_SOURCE_DIR}/ggml/src/ggml-vulkan")
+file(COPY "${AH_GPU_VULKAN_SOURCE}" DESTINATION "${llama_SOURCE_DIR}/ggml/src")
 FetchContent_MakeAvailable(llama)
 if(TARGET ggml-vulkan)
     target_link_options(ggml-vulkan PRIVATE "-Wl,-soname,libggml-vulkan.so" "-Wl,-z,max-page-size=16384")
-    # The pinned backend has three direct Vulkan 1.1 calls. Resolve them through
-    # its existing instance dispatcher so the CPU library still loads on API 26.
-    set(vulkan_source "${llama_SOURCE_DIR}/ggml/src/ggml-vulkan/ggml-vulkan.cpp")
-    file(READ "${vulkan_source}" vulkan_original)
-    string(REPLACE "    vkGetPhysicalDeviceFeatures2(" "    VULKAN_HPP_DEFAULT_DISPATCHER.vkGetPhysicalDeviceFeatures2(" vulkan_patched "${vulkan_original}")
-    if(NOT vulkan_original STREQUAL vulkan_patched)
-        file(WRITE "${vulkan_source}" "${vulkan_patched}")
-    endif()
 endif()
 add_library(harness_local SHARED local_model.cpp local_chat.cpp safetensors_import.cpp)
 if(TARGET ggml-vulkan AND DEFINED HARNESS_GPU_OUTPUT)
