@@ -21,6 +21,8 @@ plugins {
 // AGP resolves a pinned version only from <sdk>/ndk/<version>, so a foreign
 // ANDROID_NDK_HOME (CI images export one) must not enable the native block.
 val pinnedNdk = "27.2.12479018"
+val ahGpuRuntimeRevision = rootProject.file("app/src/main/cpp/AH_GPU_RUNTIME_REVISION").readText().trim()
+require(Regex("[0-9a-f]{40}").matches(ahGpuRuntimeRevision)) { "AH GPU Runtime revision must be an immutable commit SHA" }
 val githubBuildProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
@@ -65,6 +67,7 @@ android {
         versionCode = 41
         versionName = "4.1"
         buildConfigField("String", "GITHUB_CLIENT_ID", "\"$githubClientId\"")
+        buildConfigField("String", "AH_GPU_RUNTIME_REVISION", "\"$ahGpuRuntimeRevision\"")
         buildConfigField("boolean", "PLAY_DISTRIBUTION", (distributionChannel == "play").toString())
         if (hasNdk) {
             ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64") }
@@ -287,7 +290,8 @@ abstract class PrepareGpuRuntime @Inject constructor(private val execOps: ExecOp
             val external = externalPackages.orNull?.asFile
             val supplied = external?.let { folder ->
                 val manifest = folder.resolve("manifest.json").readText()
-                check(manifest.contains("19cce6919992fdffd92e0ac152caaf1e2b8f254e")) { "GPU package revision must match this app's ggml core" }
+                check(Regex("\\\"upstream\\\"\\s*:\\s*\\\"19cce6919992fdffd92e0ac152caaf1e2b8f254e\\\"").containsMatchIn(manifest)) { "GPU package revision must match this app's ggml core" }
+                check(Regex("\\\"backend_revision\\\"\\s*:\\s*\\\"$ahGpuRuntimeRevision\\\"").containsMatchIn(manifest)) { "GPU package backend source must match this app's pinned AH-GPU-Runtime revision" }
                 val pattern = Regex("\"asset\"\\s*:\\s*\"(gpu-$abi-[a-f0-9]{64}\\.so\\.gz)\"")
                 folder.resolve(pattern.findAll(manifest).single().groupValues[1])
             }
@@ -305,7 +309,7 @@ abstract class PrepareGpuRuntime @Inject constructor(private val execOps: ExecOp
             else { check(supplied.name == name) { "GPU package hash does not match its filename" }; supplied.copyTo(packageDirectory.file(name).get().asFile, overwrite = true) }
             val manifest = assetDirectory.file("gpu-runtime/$abi.json").get().asFile
             manifest.parentFile.mkdirs()
-            manifest.writeText("""{"schema":1,"abi":"$abi","sha256":"$digest","bytes":${library.length()},"asset":"$name","downloadBytes":${packageDirectory.file(name).get().asFile.length()}}""")
+            manifest.writeText("""{"schema":2,"abi":"$abi","sha256":"$digest","bytes":${library.length()},"asset":"$name","downloadBytes":${packageDirectory.file(name).get().asFile.length()},"backendRevision":"$ahGpuRuntimeRevision"}""")
         }
     }
 }
