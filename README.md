@@ -182,6 +182,18 @@ Run the unit tests:
 ./gradlew :app:testDebugUnitTest
 ```
 
+### Optional Vulkan runtime
+
+AndroidHarness consumes the pinned `MXCRDSVFT/AH-GPU-Runtime` backend source from its native CMake build. The source revision is fixed in `app/src/main/cpp/CMakeLists.txt`; it supplies only `ggml-vulkan` for arm64-v8a and x86_64. The existing llama.cpp CPU backend remains built and usable when Vulkan is unavailable or not installed. ARM32/x86 stay on the CPU-only path.
+
+Build the optional runtime packages separately from a local checkout of [AH-GPU-Runtime](https://github.com/MXCRDSVFT/AH-GPU-Runtime), then pass that exact package directory to the app build so the APK's SHA-256 manifest and downloadable library agree:
+
+```bash
+./gradlew :app:assembleRelease -PgpuRuntimePackages=/path/to/AH-GPU-Runtime/packages
+```
+
+For a Play build, use the same package directory with `-Pdistribution=play :app:bundleRelease`. GPU installation remains optional; this does not change model selection, device enrollment, or CIN's canonical inference authority.
+
 Debug APKs are also built on every push to `main` and nightly in the Actions tab. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full setup.
 
 ## GitHub setup
