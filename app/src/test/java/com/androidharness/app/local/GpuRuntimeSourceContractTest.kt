@@ -6,9 +6,11 @@ import java.io.File
 
 class GpuRuntimeSourceContractTest {
     private val cmake by lazy { File("src/main/cpp/CMakeLists.txt").readText() }
+    private val runtimeRevision by lazy { File("src/main/cpp/AH_GPU_RUNTIME_REVISION").readText().trim() }
 
     @Test fun nativeBuildUsesThePinnedMXCAhGpuRuntimeSource() {
-        assertTrue(cmake.contains("set(AH_GPU_RUNTIME_REVISION e6562740e1f976d9df99b6ff15fd7ead27ad1d60)"))
+        assertTrue(runtimeRevision.matches(Regex("[0-9a-f]{40}")))
+        assertTrue(runtimeRevision == "e6562740e1f976d9df99b6ff15fd7ead27ad1d60")
         assertTrue(cmake.contains("GIT_REPOSITORY https://github.com/MXCRDSVFT/AH-GPU-Runtime.git"))
         assertTrue(cmake.contains("GIT_TAG ${'$'}{AH_GPU_RUNTIME_REVISION}"))
         assertTrue(cmake.contains("FetchContent_Populate(ah_gpu_runtime)"))
