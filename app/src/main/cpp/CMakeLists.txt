@@ -83,7 +83,11 @@ if(ANDROID AND (ANDROID_ABI STREQUAL "arm64-v8a" OR ANDROID_ABI STREQUAL "x86_64
 endif()
 # Keep AndroidHarness and the standalone AH-GPU-Runtime package on the same
 # audited Vulkan backend source. Pin an immutable commit; never track main.
-set(AH_GPU_RUNTIME_REVISION e6562740e1f976d9df99b6ff15fd7ead27ad1d60)
+file(READ "${CMAKE_CURRENT_LIST_DIR}/AH_GPU_RUNTIME_REVISION" AH_GPU_RUNTIME_REVISION)
+string(STRIP "${AH_GPU_RUNTIME_REVISION}" AH_GPU_RUNTIME_REVISION)
+if(NOT AH_GPU_RUNTIME_REVISION MATCHES "^[0-9a-f]{40}$")
+    message(FATAL_ERROR "AH_GPU_RUNTIME_REVISION must contain one immutable 40-character commit SHA")
+endif()
 FetchContent_Declare(ah_gpu_runtime
     GIT_REPOSITORY https://github.com/MXCRDSVFT/AH-GPU-Runtime.git
     GIT_TAG ${AH_GPU_RUNTIME_REVISION}
