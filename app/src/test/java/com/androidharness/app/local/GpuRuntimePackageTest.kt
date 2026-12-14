@@ -1,5 +1,6 @@
 package com.androidharness.app.local
 
+import com.androidharness.app.BuildConfig
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
