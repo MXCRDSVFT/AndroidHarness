@@ -5,6 +5,7 @@ import com.androidharness.app.core.Role
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -125,9 +126,9 @@ object CinCoreProvider : LlmProvider {
             val root = element as? JsonObject ?: return@collect
             val choice = root["choices"]?.jsonArray?.firstOrNull()?.jsonObject ?: return@collect
             val delta = choice["delta"] as? JsonObject
-            val text = delta?.get("content")?.jsonPrimitive?.contentOrNull
+            val text = (delta?.get("content") as? JsonPrimitive)?.contentOrNull
             if (!text.isNullOrEmpty()) emit(StreamEvent.TextDelta(text))
-            val finish = choice["finish_reason"]?.jsonPrimitive?.contentOrNull
+            val finish = (choice["finish_reason"] as? JsonPrimitive)?.contentOrNull
             if (!finish.isNullOrBlank()) {
                 emit(StreamEvent.Done(finish))
                 done = true
