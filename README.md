@@ -251,3 +251,8 @@ AndroidHarness takes ideas and design inspiration from these open source project
 ## License
 
 Released under the [MIT License](LICENSE).
+
+## CIN-Core connection
+
+AndroidHarness includes an optional built-in **CIN-Core** provider for the existing Omega 8.3 runtime. It is same-device loopback only, requires the CIN Control Deck operator token, and is text-only. It does not enroll the device, bind CIN identity, or enable device execution. See [the connection guide](docs/configuration/cin-core.md).
+
