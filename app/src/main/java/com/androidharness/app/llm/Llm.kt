@@ -227,6 +227,7 @@ object ProviderFactory {
         com.androidharness.app.local.LocalModelCatalog.isLocal(config.id) || config.baseUrl.startsWith("local://") ->
             checkNotNull(localProvider) { "Local inference is not initialized." }
         config.id == HarnessProvider.ID -> HarnessProvider.create()
+        config.id == CinCoreProvider.ID -> CinCoreProvider
         else -> RotatingKeyProvider.wrap(config, create(config.type))
     }
 
