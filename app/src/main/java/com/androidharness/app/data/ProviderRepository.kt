@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.androidharness.app.llm.HarnessProvider
+import com.androidharness.app.llm.CinCoreProvider
 import com.androidharness.app.llm.ModelCatalog
 import com.androidharness.app.llm.ModelEntry
 import com.androidharness.app.llm.ProviderApiKey
@@ -53,7 +54,10 @@ class ProviderRepository(
         }?.map { it.id }?.toSet().orEmpty()
         HarnessProvider.customModelIds = harnessCustom
         accounts.accounts.filter { it.connected && it.models.isNotEmpty() }.map { it.config() } +
-            listOf(HarnessProvider.config.copy(model = HarnessProvider.sanitize(saved.firstOrNull { it.id == HarnessProvider.ID }?.model, harnessCustom))) + saved.filterNot { it.id == HarnessProvider.ID || com.androidharness.app.chatgpt.ChatGptProtocol.isProvider(it.id) || com.androidharness.app.local.LocalModelCatalog.isLocal(it.id) || it.baseUrl.startsWith("local://") } + localModels.configs(installed)
+            listOf(
+                HarnessProvider.config.copy(model = HarnessProvider.sanitize(saved.firstOrNull { it.id == HarnessProvider.ID }?.model, harnessCustom)),
+                CinCoreProvider.config,
+            ) + saved.filterNot { it.id == HarnessProvider.ID || it.id == CinCoreProvider.ID || com.androidharness.app.chatgpt.ChatGptProtocol.isProvider(it.id) || com.androidharness.app.local.LocalModelCatalog.isLocal(it.id) || it.baseUrl.startsWith("local://") } + localModels.configs(installed)
     }.combine(settings.settings) { available, saved ->
         ProviderListPreferences.apply(available.map { config ->
             if (com.androidharness.app.llm.ProviderHeaders.editable(config)) config.copy(headers = keys.providerHeaders(config.id)) else config
@@ -278,6 +282,15 @@ class ProviderRepository(
             save(current().map { if (it.id == config.id) HarnessProvider.config.copy(model = HarnessProvider.sanitize(config.model, custom)) else it })
             return
         }
+        if (config.id == CinCoreProvider.ID) {
+            require(config.type == ProviderType.OPENAI_COMPAT && CinCoreProvider.isAllowedBaseUrl(config.baseUrl)) {
+                "CIN-Core provider must remain on its same-device loopback endpoint."
+            }
+            saveKeys()
+            keys.putProviderHeaders(config.id, emptyList())
+            save(current().map { if (it.id == config.id) CinCoreProvider.config else it })
+            return
+        }
         val headers = com.androidharness.app.llm.ProviderHeaders.normalized(config.headers)
         saveKeys()
         keys.putProviderHeaders(config.id, headers)
@@ -315,7 +328,7 @@ class ProviderRepository(
             localModels.remove(id.removePrefix(com.androidharness.app.local.LocalModelCatalog.PROVIDER_PREFIX))
             return
         }
-        if (id == HarnessProvider.ID) return
+        if (id == HarnessProvider.ID || id == CinCoreProvider.ID) return
         keys.removeKey(id)
         keys.putProviderHeaders(id, emptyList())
         context.providerStore.edit {
