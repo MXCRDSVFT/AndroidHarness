@@ -1,0 +1,38 @@
+package com.androidharness.app.llm
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CinCoreProviderTest {
+    @Test fun `default endpoint is same-device loopback only`() {
+        assertTrue(CinCoreProvider.isAllowedBaseUrl(CinCoreProvider.BASE_URL))
+        assertTrue(CinCoreProvider.isAllowedBaseUrl(
+            "http://localhost:6969/runtime/control-deck/cin/openai/v1"
+        ))
+    }
+
+    @Test fun `remote and altered endpoints are rejected`() {
+        assertFalse(CinCoreProvider.isAllowedBaseUrl(
+            "http://192.168.1.10:6969/runtime/control-deck/cin/openai/v1"
+        ))
+        assertFalse(CinCoreProvider.isAllowedBaseUrl(
+            "https://127.0.0.1:6969/runtime/control-deck/cin/openai/v1"
+        ))
+        assertFalse(CinCoreProvider.isAllowedBaseUrl(
+            "http://127.0.0.1:6970/runtime/control-deck/cin/openai/v1"
+        ))
+        assertFalse(CinCoreProvider.isAllowedBaseUrl(
+            "http://token@127.0.0.1:6969/runtime/control-deck/cin/openai/v1"
+        ))
+        assertFalse(CinCoreProvider.isAllowedBaseUrl(
+            "http://127.0.0.1:6969/runtime/openclaw"
+        ))
+    }
+
+    @Test fun `provider is a transport client not an identity binding`() {
+        assertEquals("cin-core", CinCoreProvider.config.id)
+        assertEquals("omega83-canonical", CinCoreProvider.config.model)
+        assertEquals(ProviderType.OPENAI_COMPAT, CinCoreProvider.config.type)
+    }
+}
