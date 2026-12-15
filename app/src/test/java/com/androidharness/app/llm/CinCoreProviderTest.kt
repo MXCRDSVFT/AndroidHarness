@@ -31,6 +31,11 @@ class CinCoreProviderTest {
         ))
     }
 
+    @Test fun `loopback provider never substitutes a keyless local sentinel`() {
+        assertEquals("", CinCoreProvider.config.effectiveApiKey(null))
+        assertEquals("operator-token", CinCoreProvider.config.effectiveApiKey("operator-token"))
+    }
+
     @Test fun `provider is a transport client not an identity binding`() {
         assertEquals("cin-core", CinCoreProvider.config.id)
         assertEquals("omega83-canonical", CinCoreProvider.config.model)
