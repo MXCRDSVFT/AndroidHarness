@@ -12,9 +12,9 @@ AndroidHarness includes a built-in **CIN-Core** provider for the existing Omega 
 ## Runtime routes
 
 - `GET /runtime/control-deck/cin/openai/v1/models` — authenticated model discovery.
-- `POST /runtime/control-deck/cin/openai/v1/chat/completions` — authenticated text-only streaming chat, routed through the existing Omega 8.3 singleton.
+- `POST /runtime/control-deck/cin/openai/v1/chat/completions` — authenticated text-only chat with an OpenAI-compatible SSE response, routed through the existing Omega 8.3 singleton.
 
-The adapter accepts standard OpenAI chat message text and emits SSE text chunks. It does not forward Harness tool schemas, execute tool calls, dispatch OpenClaw intents, accept device IDs, or expose Circuit 9. Images are not supported by this bridge yet.
+The adapter accepts standard OpenAI chat message text and returns an OpenAI-compatible SSE response. Omega completes inference before the adapter emits one content chunk; this is not token-by-token generation streaming. It does not forward Harness tool schemas, execute tool calls, dispatch OpenClaw intents, accept device IDs, or expose Circuit 9. Images are not supported by this bridge yet.
 
 ## Ownership
 
