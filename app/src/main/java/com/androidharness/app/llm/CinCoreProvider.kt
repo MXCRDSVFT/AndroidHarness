@@ -13,10 +13,12 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import okhttp3.Authenticator
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.net.Proxy
 import java.net.URI
 import java.util.concurrent.TimeUnit
 
@@ -45,6 +47,10 @@ object CinCoreProvider : LlmProvider {
         .connectTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
+        .proxy(Proxy.NO_PROXY)
+        .proxyAuthenticator(Authenticator.NONE)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .build()
 
     fun isAllowedBaseUrl(value: String): Boolean = runCatching {
@@ -121,7 +127,7 @@ object CinCoreProvider : LlmProvider {
 
         emit(StreamEvent.ThinkingConfigured("CIN-Core · Omega 8.3 · text-only"))
         var done = false
-        ProviderFactory.sseJson(request, ProviderHeaders.client(config, client)).collect { element ->
+        ProviderFactory.sseJson(request, client).collect { element ->
             val root = element as? JsonObject ?: return@collect
             val choice = root["choices"]?.jsonArray?.firstOrNull()?.jsonObject ?: return@collect
             val delta = choice["delta"] as? JsonObject
