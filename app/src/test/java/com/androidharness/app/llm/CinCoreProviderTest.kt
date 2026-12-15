@@ -37,9 +37,13 @@ class CinCoreProviderTest {
     }
 
     @Test fun `operator token transport bypasses proxies and redirects`() {
-        val source = java.io.File(
-            "src/main/java/com/androidharness/app/llm/CinCoreProvider.kt"
-        ).readText()
+        val candidates = listOf(
+            java.io.File("src/main/java/com/androidharness/app/llm/CinCoreProvider.kt"),
+            java.io.File("app/src/main/java/com/androidharness/app/llm/CinCoreProvider.kt"),
+        )
+        val sourceFile = candidates.firstOrNull { it.isFile }
+        assertTrue("CIN-Core provider source must be present", sourceFile != null)
+        val source = requireNotNull(sourceFile).readText()
         assertTrue(source.contains("Proxy.NO_PROXY"))
         assertTrue(source.contains("Authenticator.NONE"))
         assertTrue(source.contains(".followRedirects(false)"))
