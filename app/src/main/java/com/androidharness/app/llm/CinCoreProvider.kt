@@ -4,7 +4,6 @@ import com.androidharness.app.core.ChatMessage
 import com.androidharness.app.core.Role
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -41,7 +40,6 @@ object CinCoreProvider : LlmProvider {
         model = MODEL,
     )
 
-    private val json = Json { ignoreUnknownKeys = true }
     private val client = OkHttpClient.Builder()
         .addNetworkInterceptor(com.androidharness.app.llm.debug.DebugInterceptor())
         .connectTimeout(30, TimeUnit.SECONDS)
