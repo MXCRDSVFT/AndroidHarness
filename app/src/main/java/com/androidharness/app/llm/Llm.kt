@@ -36,7 +36,8 @@ enum class ProviderType(val label: String, val defaultBaseUrl: String) {
  */
 fun ProviderConfig.effectiveApiKey(stored: String?): String =
     stored?.takeIf { it.isNotBlank() }
-        ?: if (OpenAiCompatProvider.isLocalHost(baseUrl)) OpenAiCompatProvider.LOCAL_KEY else ""
+        ?: if (id == CinCoreProvider.ID) ""
+        else if (OpenAiCompatProvider.isLocalHost(baseUrl)) OpenAiCompatProvider.LOCAL_KEY else ""
 
 /** Wire-endpoint naming for the protocol picker (what the API actually speaks). */
 val ProviderType.endpointPath: String
