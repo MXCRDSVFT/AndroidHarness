@@ -115,3 +115,8 @@ For file-based configuration, set `plugins.paths` to directories containing bund
 Hooks: `session.start`, `message.received`, `prompt.before`, `tool.before`, `tool.after`, `session.end`. Export functions by these exact keys. They can return a promise. Return `{instructions: "..."}` to contribute bounded run instructions, or `{deny: "reason"}` from `tool.before` to veto a call. Results cannot grant permission, change arguments, run commands or expose new tools. Tool events include redacted arguments before execution and success status afterward; prompt events include profile and iteration metadata. Each call gets a fresh isolate, so plugins must be pure and have no cross-hook global state. End-hook instruction results are discarded.
 
 Hooks require a supported Android System WebView with AndroidX JavaScriptSandbox memory limits and isolate termination. There is no unsafe fallback. Each evaluation has a 16 MiB heap, a two-second timeout and an 8192-character result limit. Pure JS runs in a separate isolated process with no Android bridge, network bridge, secrets bridge or filesystem bridge. A failure is visible and stops the affected run. Skill-only bundles need no JavaScript runtime and are treated like ordinary project skills. At most 16 executable plugins can be active.
+
+## CIN-Core provider
+
+The built-in same-device, authenticated CIN-Core Omega 8.3 provider is documented in [cin-core.md](cin-core.md). It is text-only and does not transfer identity or enable device execution.
+
