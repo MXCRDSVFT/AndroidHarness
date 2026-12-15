@@ -53,7 +53,7 @@ object CinCoreProvider : LlmProvider {
         val uri = URI(value.trim())
         val host = uri.host?.lowercase()
         uri.scheme == "http" &&
-            host in setOf("127.0.0.1", "localhost", "::1") &&
+            host != null && host in setOf("127.0.0.1", "localhost", "::1") &&
             uri.port == 6969 &&
             uri.rawUserInfo == null &&
             uri.rawQuery == null &&
