@@ -36,6 +36,16 @@ class CinCoreProviderTest {
         assertEquals("operator-token", CinCoreProvider.config.effectiveApiKey("operator-token"))
     }
 
+    @Test fun `operator token transport bypasses proxies and redirects`() {
+        val source = java.io.File(
+            "src/main/java/com/androidharness/app/llm/CinCoreProvider.kt"
+        ).readText()
+        assertTrue(source.contains("Proxy.NO_PROXY"))
+        assertTrue(source.contains("Authenticator.NONE"))
+        assertTrue(source.contains(".followRedirects(false)"))
+        assertTrue(source.contains(".followSslRedirects(false)"))
+    }
+
     @Test fun `provider is a transport client not an identity binding`() {
         assertEquals("cin-core", CinCoreProvider.config.id)
         assertEquals("omega83-canonical", CinCoreProvider.config.model)
