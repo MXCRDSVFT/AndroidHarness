@@ -4,11 +4,17 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.androidharness.app.data.KeyStoreManager
+import com.androidharness.app.llm.CinCoreProvider
 import com.androidharness.app.workspace.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.*
 import java.io.File
+
+/** Resolve app-private configuration secrets without writing provider credentials into project files. */
+internal fun resolveHarnessConfigSecret(name: String, storedSecret: String?, cinCoreProviderKey: String?): String? =
+    storedSecret?.takeIf(String::isNotEmpty)
+        ?: if (name == "CIN_CONTROL_DECK_TOKEN") cinCoreProviderKey?.takeIf(String::isNotEmpty) else null
 
 /** App-owned bindings stay off the shared project file. Secrets use the existing encrypted store. */
 class HarnessConfigRepository(private val context: Context, private val keys: KeyStoreManager,
@@ -79,7 +85,11 @@ class HarnessConfigRepository(private val context: Context, private val keys: Ke
         val primary = if (workspace is ChatWorkspaceFs) workspace.fileAccess(workspace.primary) else workspace
         val managed = plugins?.managed(workspace)
         val secrets = secretNames().toSet()
-        fun secret(name: String) = keys.localSecret("harness_config_$name")?.takeIf(String::isNotEmpty)
+        fun secret(name: String) = resolveHarnessConfigSecret(
+            name,
+            keys.localSecret("harness_config_$name"),
+            if (name == "CIN_CONTROL_DECK_TOKEN") keys.getKey(CinCoreProvider.ID) else null,
+        )
         val result = HarnessConfigLoader(draft(home, globalDraft), folders().mapValues { ConfigDocumentFs(context, Uri.parse(it.value)) },
             appHome = FileFs(File(context.filesDir, "config/home")), managedPlugins = managed?.sources.orEmpty(),
             // Plugin settings may be saved as secrets; they are read the same way as plain variables.
