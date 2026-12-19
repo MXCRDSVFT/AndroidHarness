@@ -19,3 +19,11 @@ The adapter accepts standard OpenAI chat message text and returns an OpenAI-comp
 ## Ownership
 
 CIN-Core remains the inference and identity owner. AndroidHarness remains an independent client application. The provider's presence is not device enrollment, trust promotion, identity transfer, or proof of a live runtime. A successful model-list or chat response is a transport receipt only; device-side execution authority remains under CIN's existing explicit authorization path.
+
+## Local CIN execution tools (MCP)
+
+The canonical CIN-Core workspace also declares a typed MCP server in its root `harness.json`. It connects to the existing CIN Control Deck API at `http://127.0.0.1:6969/runtime/control-deck/cin/mcp`; no extra listener or public endpoint is started.
+
+The MCP Authorization header uses `{secret:CIN_CONTROL_DECK_TOKEN}`. AndroidHarness resolves that exact binding from the encrypted CIN-Core provider key already saved in its provider connection controls. The workspace file contains only the placeholder, never the token. Keep the CIN-Core provider credential configured, open the canonical CIN-Core checkout as the workspace, and explicitly approve the workspace MCP server when AndroidHarness prompts. The CIN-Core provider itself remains text-only; use a tool-capable provider such as the configured ChatGPT provider when you want the agent to call MCP tools.
+
+The MCP route authenticates with the Control Deck token and dispatches only three bounded tools: bridge health, allowlisted Termux package verify/install, and fixed pytest commands for CIN-Core, MXC-STARFIELD, and Eve. Device operations still pass through CIN's Termux-owned QFR bridge and its existing device authorization, S99/4A, and durable-receipt checks. AndroidHarness never reads CIN's Termux-private live-execution token.
