@@ -224,3 +224,25 @@ class HarnessConfigTest {
         assertFalse(ConfigGlob.matches("a?.md", "abc.md"))
     }
 }
+
+    @Test fun `remote MCP authorization header resolves from the encrypted CIN provider credential binding`() {
+        val root = tmp.newFolder()
+        file(root, "harness.json", """{"mcp":{"cin-core-local-execution":{
+          "type":"remote",
+          "url":"http://127.0.0.1:6969/runtime/control-deck/cin/mcp",
+          "headers":{"Authorization":"Bearer {secret:CIN_CONTROL_DECK_TOKEN}"}
+        }}}""")
+        val config = HarnessConfigLoader(secret = {
+            if (it == "CIN_CONTROL_DECK_TOKEN") "operator-token-from-secure-store" else null
+        }).load(FileFs(root))
+        val server = config.servers.single()
+        assertEquals("http", server.type)
+        assertEquals("http://127.0.0.1:6969/runtime/control-deck/cin/mcp", server.url)
+        assertEquals("Bearer operator-token-from-secure-store", server.headers["Authorization"])
+    }
+
+    @Test fun `CIN Control Deck secret reuses provider key without overriding explicit secret`() {
+        assertEquals("provider-key", resolveHarnessConfigSecret("CIN_CONTROL_DECK_TOKEN", null, "provider-key"))
+        assertEquals("explicit-secret", resolveHarnessConfigSecret("CIN_CONTROL_DECK_TOKEN", "explicit-secret", "provider-key"))
+        assertNull(resolveHarnessConfigSecret("UNRELATED_SECRET", null, "provider-key"))
+    }
