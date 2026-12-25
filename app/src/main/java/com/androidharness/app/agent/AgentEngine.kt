@@ -404,12 +404,12 @@ class AgentEngine(
         var countedMemoryQuery: String? = null
         fun countMemoryUse(): Boolean = (memoryQuery != countedMemoryQuery).also { countedMemoryQuery = memoryQuery }
         suspend fun runSystemPrompt(fullAccess: Boolean): String =
-            if (!agentContextEnabled) "" else if (conversation.isChat) chatSystemPrompt(sessionId, searchDepth, conversation, chatImageFrequency, chatInstructions, memoryQuery,
+            if (!agentContextEnabled) "" else LiveMachineLearningPrompt.attach(if (conversation.isChat) chatSystemPrompt(sessionId, searchDepth, conversation, chatImageFrequency, chatInstructions, memoryQuery,
                 memoryChars = memoryChars(), countMemoryUse = countMemoryUse()) { memories ->
                 suppliedMemories = memories.map { com.androidharness.app.core.SuppliedMemory(it.id, it.text) }
             } else systemPrompt(workspace, mode, fullAccess = fullAccess, repoMapEnabled = repoMapEnabled, sessionId = sessionId, memoryQuery = memoryQuery, memoryAllowed = conversation.personalizationEnabled,
                 memoryChars = memoryChars(), countMemoryUse = countMemoryUse()) +
-                (if (pinnedInstructions.isBlank()) "" else "\n\nPinned user instructions:\n$pinnedInstructions") + startNotes
+                (if (pinnedInstructions.isBlank()) "" else "\n\nPinned user instructions:\n$pinnedInstructions") + startNotes)
         var systemPrompt = runSystemPrompt(false)
         var promptSandboxOff = false
         val memoryOn = universalMemory?.isEnabled(sessionId) == true && conversation.personalizationEnabled
@@ -1664,7 +1664,7 @@ class AgentEngine(
                     val hookEvent = kotlinx.serialization.json.buildJsonObject { put("agent_id", call.id); put("agent_type", agentType); put("prompt", prompt) }
                     val start = if (hooked) childContext!!.fire(com.androidharness.app.config.HookEvents.SUBAGENT_START, hookEvent) else null
                     start?.messages?.forEach { events(AgentEvent.Notice(it)) }
-                    val fullPrompt = start?.instructions?.takeIf(String::isNotBlank)?.let { "$prompt\n\n$it" } ?: prompt
+                    val fullPrompt = LiveMachineLearningPrompt.attach(start?.instructions?.takeIf(String::isNotBlank)?.let { "$prompt\n\n$it" } ?: prompt)
                     val outcome = runSubagent(fullPrompt, title, call.id, connection.config, connection.apiKey, workspace, requestOptions, events,
                         registry, mode, sessionAllowedTools, sessionId, turnId,
                         actionTools = !background && agentMode == AgentMode.ACT && cavemanSettings().subagentFullAccess)
@@ -2566,14 +2566,14 @@ class AgentEngine(
             if (fullAccess) PermissionMode.FULL_ACCESS else PermissionMode.CONFIRM_RISKY, tools, conversation.isChat)
         estimateContext(
             history,
-            if (conversation.isChat) chatSystemPrompt(sessionId, searchDepth, conversation, chatImageFrequency, chatInstructions, recentMemoryQuery(history),
+            LiveMachineLearningPrompt.attach(if (conversation.isChat) chatSystemPrompt(sessionId, searchDepth, conversation, chatImageFrequency, chatInstructions, recentMemoryQuery(history),
                 memoryChars = estimateMemoryChars(sessionId), countMemoryUse = false) + environment else com.androidharness.app.caveman.CavemanPolicy.apply(
                 systemPrompt(workspace, mode, fullAccess, repoMapEnabled, sessionId = sessionId, memoryQuery = recentMemoryQuery(history), memoryAllowed = conversation.personalizationEnabled,
                     memoryChars = estimateMemoryChars(sessionId), countMemoryUse = false) + environment,
                 installed = caveman.cavemanInstalled,
                 intensity = caveman.cavemanIntensity,
                 wenyan = caveman.cavemanWenyan,
-            ),
+            )),
             tools = tools,
             withBreakdown = true,
         )
